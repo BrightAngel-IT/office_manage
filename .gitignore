@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+dist/
+build/
+
+# Environment & Secrets (NEVER commit Firebase credentials!)
+.env
+.env.local
+.env.production
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

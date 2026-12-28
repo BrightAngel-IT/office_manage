@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper: authenticated internal active employee
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function employeeDoc() {
+      return get(/databases/$(database)/documents/employees/$(request.auth.uid));
+    }
+
+    function isActiveEmployee() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/employees/$(request.auth.uid)) &&
+        employeeDoc().data.isActive == true;
+    }
+
+    function hasRole(roles) {
+      return isActiveEmployee() && employeeDoc().data.role in roles;
+    }
+
+    // Employees can read their own profile; only admins manage employees (all writes go via Admin SDK backend)
+    match /employees/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || hasRole(['super_admin', 'manager']));
+      allow write: if false; // Managed strictly via backend Admin SDK
+    }
+
+    match /roles/{roleId} {
+      allow read: if isActiveEmployee();
+      allow write: if false; // Managed strictly via backend Admin SDK
+    }
+
+    // Core operational collections: backend Admin SDK handles validated writes; active employees may read where permitted
+    match /applicants/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /applicantFamilyMembers/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /applicantDocuments/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /countries/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /employers/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /jobOrders/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /jobApplications/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /applicationStages/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /applicationHistory/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /familyBackgroundReports/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /medicalRecords/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /policeClearanceRecords/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    // Immutable financial collections
+    match /payments/{docId} {
+      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow write: if false;
+    }
+
+    match /paymentAdjustments/{docId} {
+      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow write: if false;
+    }
+
+    match /receipts/{docId} {
+      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow write: if false;
+    }
+
+    match /governmentPortals/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    match /notifications/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    // Immutable audit logs: only Super Admin & Manager can read; never client-writable or deletable
+    match /auditLogs/{docId} {
+      allow read: if hasRole(['super_admin', 'manager']);
+      allow write: if false;
+    }
+
+    match /systemSettings/{docId} {
+      allow read: if isActiveEmployee();
+      allow write: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

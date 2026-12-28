@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // All applicant documents are strictly private.
+    // Uploads and signed-URL downloads are mediated exclusively by the authenticated backend (Firebase Admin SDK)
+    // to guarantee RBAC permission checks, file validation, versioning, and audit logging.
+    match /private/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Default deny all public or direct client access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
