@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Download, FileSpreadsheet, Users, Eye, Archive, AlertTriangle, } from 'lucide-react';
+import { Plus, Search, Download, FileSpreadsheet, Users, Eye, Archive, RotateCcw, AlertTriangle, } from 'lucide-react';
 import { api, downloadBlobFromApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, Card, CardContent, Input, Label, Select, Textarea, Modal, ConfirmDialog, EmptyState, Skeleton, } from '@/components/ui/primitives';
@@ -56,6 +56,7 @@ export const ApplicantsPage = () => {
     const [saving, setSaving] = useState(false);
     const [dupWarning, setDupWarning] = useState(null);
     const [archiveTarget, setArchiveTarget] = useState(null);
+    const [showArchived, setShowArchived] = useState(false);
     const loadApplicants = useCallback(async () => {
         setLoading(true);
         try {
@@ -64,6 +65,7 @@ export const ApplicantsPage = () => {
                     search: search || undefined,
                     country: countryFilter || undefined,
                     stage: stageFilter || undefined,
+                    archivedOnly: showArchived ? 'true' : undefined,
                     page,
                     limit: 15,
                 },
@@ -78,7 +80,7 @@ export const ApplicantsPage = () => {
         finally {
             setLoading(false);
         }
-    }, [search, countryFilter, stageFilter, page]);
+    }, [search, countryFilter, stageFilter, showArchived, page]);
     useEffect(() => {
         loadApplicants();
     }, [loadApplicants]);
@@ -218,15 +220,33 @@ export const ApplicantsPage = () => {
             toast.error(err?.response?.data?.error || 'Failed to archive applicant');
         }
     };
+    const handleRestore = async (applicant) => {
+        try {
+            await api.post(`/applicants/${applicant.id}/restore`);
+            toast.success(`Restored ${applicant.referenceNumber} back to Active Applicants.`);
+            loadApplicants();
+        }
+        catch (err) {
+            toast.error(err?.response?.data?.error || 'Failed to restore applicant');
+        }
+    };
     return (<div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Applicant Management</h2>
           <p className="text-xs text-slate-500">
-            Centralized digital registry ({total} active applicant{total === 1 ? '' : 's'})
+            Centralized digital registry ({total} {showArchived ? 'archived' : 'active'} applicant{total === 1 ? '' : 's'})
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-xs">
+            <button type="button" onClick={() => { setShowArchived(false); setPage(1); }} className={`rounded px-2.5 py-1 font-medium transition-colors ${!showArchived ? 'bg-blue-700 text-white' : 'text-slate-600 hover:text-slate-900'}`}>
+              Active
+            </button>
+            <button type="button" onClick={() => { setShowArchived(true); setPage(1); }} className={`rounded px-2.5 py-1 font-medium transition-colors ${showArchived ? 'bg-slate-800 text-white' : 'text-slate-600 hover:text-slate-900'}`}>
+              Archived
+            </button>
+          </div>
           {hasPermission('applicants:export') && (<>
               <Button variant="outline" size="sm" onClick={() => downloadBlobFromApi('/applicants/export/excel', 'FEMS-Applicants.xlsx')}>
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600"/>
@@ -337,9 +357,12 @@ export const ApplicantsPage = () => {
                               Open File
                             </Button>
                           </Link>
-                          {hasPermission('applicants:delete') && (<Button variant="ghost" size="icon" title="Archive applicant" onClick={() => setArchiveTarget(a)}>
+                          {hasPermission('applicants:delete') && (showArchived ? (<Button variant="outline" size="sm" onClick={() => handleRestore(a)} className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+                              <RotateCcw className="h-3.5 w-3.5"/>
+                              Restore
+                            </Button>) : (<Button variant="ghost" size="icon" title="Archive applicant" onClick={() => setArchiveTarget(a)}>
                               <Archive className="h-4 w-4 text-slate-400 hover:text-rose-600"/>
-                            </Button>)}
+                            </Button>))}
                         </div>
                       </td>
                     </tr>))}

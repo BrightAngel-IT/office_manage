@@ -112,8 +112,12 @@ router.get('/', (0, rbac_1.requirePermission)('applicants:read'), async (req, re
     const includeArchived = req.query.includeArchived === 'true';
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
+    const archivedOnly = req.query.archivedOnly === 'true';
     let query = firebase_1.db.collection('applicants');
-    if (!includeArchived) {
+    if (archivedOnly) {
+        query = query.where('isArchived', '==', true);
+    }
+    else if (!includeArchived) {
         query = query.where('isArchived', '==', false);
     }
     const snap = await query.get();
@@ -469,6 +473,28 @@ router.delete('/:id', (0, rbac_1.requirePermission)('applicants:delete'), async 
     await (0, auditService_1.writeAuditLog)({
         employee: req.employee,
         action: 'applicant.archived',
+        entityType: 'applicant',
+        entityId: id,
+        entityLabel: `${existing.personal.fullName} (${existing.referenceNumber})`,
+        ipAddress: req.ip,
+    });
+    res.json({ ok: true });
+});
+// Restore archived applicant
+router.post('/:id/restore', (0, rbac_1.requirePermission)('applicants:delete'), async (req, res) => {
+    const { id } = req.params;
+    const docRef = firebase_1.db.collection('applicants').doc(id);
+    const snap = await docRef.get();
+    if (!snap.exists) {
+        res.status(404).json({ error: 'Applicant not found' });
+        return;
+    }
+    const existing = snap.data();
+    const now = new Date().toISOString();
+    await docRef.update({ isArchived: false, updatedAt: now, updatedBy: req.employee.uid });
+    await (0, auditService_1.writeAuditLog)({
+        employee: req.employee,
+        action: 'applicant.restored',
         entityType: 'applicant',
         entityId: id,
         entityLabel: `${existing.personal.fullName} (${existing.referenceNumber})`,
