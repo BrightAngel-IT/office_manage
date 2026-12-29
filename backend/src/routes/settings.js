@@ -61,6 +61,8 @@ router.put('/general', (0, rbac_1.requirePermission)('settings:manage'), async (
         action: 'settings.general_updated',
         entityType: 'settings',
         entityId: 'general',
+        entityLabel: payload.agencyName || 'General Settings',
+        details: req.body || {},
         ipAddress: req.ip,
     });
     res.json({ settings: payload });
