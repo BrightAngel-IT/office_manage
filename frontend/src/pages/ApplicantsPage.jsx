@@ -377,13 +377,15 @@ export const ApplicantsPage = () => {
                 <Label>NIC Number *</Label>
                 <Input required value={form.nicNumber} onChange={(e) => setForm({ ...form, nicNumber: e.target.value })} onBlur={() => checkDuplicate(form.nicNumber, form.passportNumber)}/>
               </div>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4">
               <div>
                 <Label>Date of Birth *</Label>
                 <Input type="date" required value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}/>
-                {calculateAge(form.dateOfBirth) !== null && (<p className={`mt-1 text-[11px] font-medium ${calculateAge(form.dateOfBirth) < 18 ? 'text-rose-600' : 'text-blue-700'}`}>
-                    Age: {calculateAge(form.dateOfBirth)} years
-                    {calculateAge(form.dateOfBirth) < 18 ? ' (Under 18 — verify eligibility)' : ''}
-                  </p>)}
+              </div>
+              <div>
+                <Label>Age (Auto)</Label>
+                <Input readOnly tabIndex={-1} placeholder="Auto-calculated" value={calculateAge(form.dateOfBirth) !== null ? `${calculateAge(form.dateOfBirth)} years` : ''} className={`bg-slate-50 font-semibold ${calculateAge(form.dateOfBirth) !== null && calculateAge(form.dateOfBirth) < 18 ? 'border-rose-300 text-rose-600' : 'text-blue-700'}`}/>
               </div>
               <div>
                 <Label>Gender *</Label>
