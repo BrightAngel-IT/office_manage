@@ -10,6 +10,10 @@ build/
 *firebase-adminsdk*.json
 serviceAccountKey.json
 
+# Private uploaded documents (NEVER commit confidential applicant files!)
+backend/private_uploads/
+private_uploads/
+
 # Logs & OS
 *.log
 .DS_Store
