@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Briefcase, Plus, Building, ArrowLeftRight } from 'lucide-react';
+import { Briefcase, Plus, Globe, ArrowLeftRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -202,9 +202,9 @@ export const JobOrdersPage = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Job Orders & Employers</h2>
+          <h2 className="text-xl font-bold text-slate-900">Job Orders</h2>
           <p className="text-xs text-slate-500">
-            Manage foreign employer demands, vacancy tracking, and SLBFE-approved recruitment fee limits
+            Manage foreign job demands, vacancy tracking, and SLBFE-approved recruitment fee limits
           </p>
         </div>
         {hasPermission('job_orders:write') && (
@@ -233,7 +233,7 @@ export const JobOrdersPage = () => {
                 <thead className="border-b bg-slate-50 text-slate-600">
                   <tr>
                     <th className="px-4 py-3">Job Order No</th>
-                    <th className="px-4 py-3">Employer & Country</th>
+                    <th className="px-4 py-3">Destination Country</th>
                     <th className="px-4 py-3">Job Category</th>
                     <th className="px-4 py-3">Vacancies (Avail / Total)</th>
                     <th className="px-4 py-3">Salary</th>
@@ -252,10 +252,9 @@ export const JobOrdersPage = () => {
                       <tr key={j.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 font-mono font-semibold text-blue-700">{j.jobOrderNumber}</td>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900 flex items-center gap-1">
-                            <Building className="h-3.5 w-3.5 text-slate-400" /> {j.employerName}
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                            <Globe className="h-3.5 w-3.5 text-slate-400" /> {j.country}
                           </div>
-                          <div className="text-[11px] text-slate-500">{j.country}</div>
                         </td>
                         <td className="px-4 py-3 font-medium">{j.jobCategory}</td>
                         <td className="px-4 py-3">
@@ -314,21 +313,6 @@ export const JobOrdersPage = () => {
                 </option>
               ))}
             </Select>
-          </div>
-          <div>
-            <Label>Employer Name *</Label>
-            <Input
-              required
-              value={form.employerName}
-              onChange={(e) => setForm({ ...form, employerName: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>Employer Contact</Label>
-            <Input
-              value={form.employerContact}
-              onChange={(e) => setForm({ ...form, employerContact: e.target.value })}
-            />
           </div>
           <div>
             <Label>Job Category *</Label>

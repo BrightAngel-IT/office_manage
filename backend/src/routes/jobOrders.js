@@ -83,8 +83,8 @@ router.get('/', (0, rbac_1.requirePermission)('job_orders:read'), async (req, re
 // Create job order
 router.post('/', (0, rbac_1.requirePermission)('job_orders:write'), async (req, res) => {
     const { jobOrderNumber, country, employerId, employerName, employerContact, jobCategory, vacancies, salary, currency, contractPeriodMonths, requiredQualifications, requiredExperience, expiryDate, approvedFeeLimit, approvedFeeCurrency, slbfeApprovalRef, status, } = req.body || {};
-    if (!country || !employerName || !jobCategory || !vacancies) {
-        res.status(400).json({ error: 'country, employerName, jobCategory, and vacancies are required.' });
+    if (!country || !jobCategory || !vacancies) {
+        res.status(400).json({ error: 'country, jobCategory, and vacancies are required.' });
         return;
     }
     const ref = firebase_1.db.collection('jobOrders').doc();
@@ -95,7 +95,7 @@ router.post('/', (0, rbac_1.requirePermission)('job_orders:write'), async (req, 
         jobOrderNumber: code,
         country,
         employerId: employerId || '',
-        employerName: employerName.trim(),
+        employerName: (employerName || '').trim(),
         employerContact: employerContact || '',
         jobCategory: jobCategory.trim(),
         vacancies: Number(vacancies),
@@ -119,7 +119,7 @@ router.post('/', (0, rbac_1.requirePermission)('job_orders:write'), async (req, 
         action: 'job_order.created',
         entityType: 'job_order',
         entityId: ref.id,
-        entityLabel: `${code} (${employerName})`,
+        entityLabel: `${code} (${country} - ${jobCategory.trim()})`,
         details: { country, jobCategory, vacancies: jobOrder.vacancies, approvedFeeLimit: jobOrder.approvedFeeLimit },
         ipAddress: req.ip,
     });
