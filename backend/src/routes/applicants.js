@@ -310,6 +310,21 @@ router.post('/', (0, rbac_1.requirePermission)('applicants:create'), async (req,
         updatedBy: req.employee.uid,
     };
     await docRef.set(record);
+    // If linked to a Job Order, also record jobApplications assignment so vacancy count updates automatically
+    if (record.employment.jobOrderId) {
+        const linkRef = firebase_1.db.collection('jobApplications').doc(`${record.employment.jobOrderId}_${docRef.id}`);
+        await linkRef.set({
+            id: linkRef.id,
+            jobOrderId: record.employment.jobOrderId,
+            jobOrderNumber: record.employment.jobOrderNumber || '',
+            applicantId: docRef.id,
+            applicantRef: referenceNumber,
+            applicantName: record.personal.fullName,
+            status: 'assigned',
+            assignedBy: req.employee.uid,
+            assignedAt: now,
+        });
+    }
     // Record initial applicationHistory entry
     const histRef = firebase_1.db.collection('applicationHistory').doc();
     await histRef.set({

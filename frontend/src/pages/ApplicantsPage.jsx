@@ -95,6 +95,13 @@ export const ApplicantsPage = () => {
             setJobOrders(j.data.jobOrders || []);
         });
     }, []);
+    useEffect(() => {
+        if (createOpen) {
+            api.get('/job-orders', { params: { status: 'open' } })
+                .then((j) => setJobOrders(j.data.jobOrders || []))
+                .catch(() => { });
+        }
+    }, [createOpen]);
     const checkDuplicate = async (nic, passport) => {
         if (!nic && !passport) {
             setDupWarning(null);
