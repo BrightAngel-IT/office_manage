@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { X } from 'lucide-react';
+import { Calendar, X } from 'lucide-react';
 export const Button = React.forwardRef(({ className, variant = 'primary', size = 'md', ...props }, ref) => {
     const variants = {
         primary: 'bg-blue-700 text-white hover:bg-blue-800 shadow-sm',
@@ -23,7 +23,87 @@ export const CardHeader = ({ className, ...props }) => (<div className={cn('flex
 export const CardTitle = ({ className, ...props }) => (<h3 className={cn('text-base font-semibold text-slate-900 tracking-tight', className)} {...props}/>);
 export const CardDescription = ({ className, ...props }) => <p className={cn('text-xs text-slate-500', className)} {...props}/>;
 export const CardContent = ({ className, ...props }) => (<div className={cn('p-5 pt-2', className)} {...props}/>);
-export const Input = React.forwardRef(({ className, ...props }, ref) => (<input ref={ref} className={cn('flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:cursor-not-allowed disabled:bg-slate-50', className)} {...props}/>));
+function isoToDmy(iso) {
+    if (!iso || typeof iso !== 'string')
+        return '';
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m)
+        return '';
+    return `${m[3]}/${m[2]}/${m[1]}`;
+}
+function dmyToIso(dmy) {
+    const m = dmy.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m)
+        return null;
+    const dd = Number(m[1]);
+    const mm = Number(m[2]);
+    const yyyy = Number(m[3]);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || yyyy < 1900 || yyyy > 2100)
+        return null;
+    const test = new Date(yyyy, mm - 1, dd);
+    if (test.getFullYear() !== yyyy || test.getMonth() !== mm - 1 || test.getDate() !== dd)
+        return null;
+    return `${m[3]}-${m[2]}-${m[1]}`;
+}
+const DateInputField = ({ className, value, onChange, required, disabled, placeholder, ...rest }) => {
+    const [text, setText] = useState(isoToDmy(value));
+    const pickerRef = useRef(null);
+    useEffect(() => {
+        setText(isoToDmy(value));
+    }, [value]);
+    const emit = (isoVal) => {
+        if (onChange)
+            onChange({ target: { value: isoVal } });
+    };
+    const handleTextChange = (e) => {
+        let raw = e.target.value.replace(/[^\d/]/g, '');
+        // Auto-insert slashes while typing DDMMYYYY
+        const digits = raw.replace(/\//g, '').slice(0, 8);
+        if (!e.target.value.endsWith('/')) {
+            if (digits.length > 4)
+                raw = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+            else if (digits.length > 2)
+                raw = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+            else
+                raw = digits;
+        }
+        setText(raw);
+        if (raw === '') {
+            emit('');
+            return;
+        }
+        const iso = dmyToIso(raw);
+        if (iso)
+            emit(iso);
+    };
+    const openPicker = () => {
+        if (disabled || !pickerRef.current)
+            return;
+        if (typeof pickerRef.current.showPicker === 'function') {
+            pickerRef.current.showPicker();
+        }
+        else {
+            pickerRef.current.focus();
+            pickerRef.current.click();
+        }
+    };
+    return (<div className="relative flex items-center">
+      <input type="text" inputMode="numeric" placeholder={placeholder || 'DD/MM/YYYY'} value={text} onChange={handleTextChange} required={required} disabled={disabled} pattern={required ? '\\d{2}/\\d{2}/\\d{4}' : undefined} title="Enter date as DD/MM/YYYY" className={cn('flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 pr-9 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:cursor-not-allowed disabled:bg-slate-50', className)} {...rest}/>
+      <input ref={pickerRef} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} onChange={(e) => {
+            setText(isoToDmy(e.target.value));
+            emit(e.target.value);
+        }} className="pointer-events-none absolute right-2 h-5 w-5 opacity-0"/>
+      <button type="button" tabIndex={-1} disabled={disabled} onClick={openPicker} title="Open calendar" className="absolute right-2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-blue-700 disabled:opacity-40">
+        <Calendar className="h-4 w-4"/>
+      </button>
+    </div>);
+};
+export const Input = React.forwardRef(({ className, type, ...props }, ref) => {
+    if (type === 'date') {
+        return <DateInputField className={className} {...props}/>;
+    }
+    return (<input ref={ref} type={type} className={cn('flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:cursor-not-allowed disabled:bg-slate-50', className)} {...props}/>);
+});
 Input.displayName = 'Input';
 export const Textarea = React.forwardRef(({ className, ...props }, ref) => (<textarea ref={ref} className={cn('flex min-h-[80px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50', className)} {...props}/>));
 Textarea.displayName = 'Textarea';
