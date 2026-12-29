@@ -749,10 +749,6 @@ export const ApplicantProfilePage = () => {
             <Label>File (PDF, JPG, JPEG, PNG — Max 15MB) *</Label>
             <Input type="file" accept=".pdf,.jpg,.jpeg,.png" required onChange={(e) => setUploadFile(e.target.files?.[0] || null)}/>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>Issue Date</Label><Input type="date" value={uploadIssue} onChange={(e) => setUploadIssue(e.target.value)}/></div>
-            <div><Label>Expiry Date</Label><Input type="date" value={uploadExpiry} onChange={(e) => setUploadExpiry(e.target.value)}/></div>
-          </div>
           <div className="flex justify-end gap-2 pt-3">
             <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={uploading}>{uploading ? 'Uploading...' : 'Upload Securely'}</Button>
