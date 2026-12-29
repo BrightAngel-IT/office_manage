@@ -99,6 +99,8 @@ router.get("/:id/file", async (req, res) => {
       `${disposition}; filename="${docData.fileName.replace(/"/g, "")}"`
     );
     res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.removeHeader("X-Frame-Options");
     fs.createReadStream(localPath).pipe(res);
   } catch (err) {
     res.status(500).json({ error: err?.message || "Failed to stream document." });
