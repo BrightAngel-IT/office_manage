@@ -92,7 +92,8 @@ export const JobOrdersPage = () => {
           Object.keys(data.rates).forEach((cur) => {
             const perLkr = Number(data.rates[cur]);
             if (perLkr > 0) {
-              computed[cur] = Number((1 / perLkr).toFixed(2));
+              const rawRate = 1 / perLkr;
+              computed[cur] = Number(rawRate.toFixed(rawRate < 10 ? 4 : 2));
             }
           });
           computed.LKR = 1;
