@@ -158,9 +158,7 @@ export const ApplicantProfilePage = () => {
                 fd.append('issueDate', uploadIssue);
             if (uploadExpiry)
                 fd.append('expiryDate', uploadExpiry);
-            await api.post('/documents/upload', fd, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
+            await api.post('/documents/upload', fd);
             toast.success('Document securely uploaded to private storage.');
             setUploadOpen(false);
             setUploadFile(null);

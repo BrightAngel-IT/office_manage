@@ -183,31 +183,37 @@ router.post(
         .replace(/[^a-z0-9]+/g, "_");
       const storagePath = `private/applicants/${applicantId}/${safeCat}/v${nextVersion}_${uuidv4()}_${safeName}`;
 
-      let storageProvider = "firebase";
-      try {
-        const bucket = storage.bucket();
-        const gcsFile = bucket.file(storagePath);
-        await gcsFile.save(file.buffer, {
-          metadata: {
-            contentType: file.mimetype,
+      let storageProvider = "local_private";
+      if (process.env.USE_FIREBASE_STORAGE === "true") {
+        try {
+          const bucket = storage.bucket();
+          const gcsFile = bucket.file(storagePath);
+          await gcsFile.save(file.buffer, {
             metadata: {
-              applicantId,
-              category,
-              uploadedBy: req.employee.uid,
+              contentType: file.mimetype,
+              metadata: {
+                applicantId,
+                category,
+                uploadedBy: req.employee.uid,
+              },
             },
-          },
-          resumable: false,
-        });
-      } catch (storageErr) {
-        // Fallback to private server storage when Firebase Storage bucket is not provisioned (e.g. Spark plan)
-        storageProvider = "local_private";
+            resumable: false,
+          });
+          storageProvider = "firebase";
+        } catch (storageErr) {
+          storageProvider = "local_private";
+          const localPath = resolveLocalPath(storagePath);
+          fs.mkdirSync(path.dirname(localPath), { recursive: true });
+          fs.writeFileSync(localPath, file.buffer);
+          console.warn(
+            "[Documents] Firebase Storage failed; saved to private_uploads:",
+            storageErr?.message || storageErr
+          );
+        }
+      } else {
         const localPath = resolveLocalPath(storagePath);
         fs.mkdirSync(path.dirname(localPath), { recursive: true });
         fs.writeFileSync(localPath, file.buffer);
-        console.warn(
-          "[Documents] Firebase Storage bucket unavailable; saved securely to private_uploads:",
-          storageErr?.message || storageErr
-        );
       }
 
       const docRef = db.collection("applicantDocuments").doc();
@@ -366,5 +372,7 @@ router.delete("/:id", requirePermission("documents:delete"), async (req, res) =>
   res.json({ ok: true });
 });
 
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = router;
 module.exports = router;
 module.exports.default = router;
