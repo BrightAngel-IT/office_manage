@@ -19,7 +19,6 @@ d:\Bright Angle\management\
 │   │   ├── scripts/             # Database seeder & initial Super Admin bootstrap
 │   │   ├── types/               # Shared TypeScript interfaces
 │   │   └── index.ts             # Express app entrypoint
-│   ├── Dockerfile
 │   └── package.json
 ├── frontend/                    # React + TypeScript + Vite + Tailwind + shadcn/ui
 │   ├── src/
@@ -29,13 +28,10 @@ d:\Bright Angle\management\
 │   │   ├── pages/               # Full module pages (Dashboard, Applicants, Profile, etc.)
 │   │   ├── types/               # Frontend TypeScript types
 │   │   └── App.tsx              # Router & RBAC route guards
-│   ├── Dockerfile
-│   ├── nginx.conf
 │   └── package.json
 ├── firebase/                    # Firestore rules, Storage rules, composite indexes
-├── deploy/                      # Hostinger VPS Nginx reverse proxy & backup scripts
-├── docs/                        # Architecture & Deployment guides
-└── docker-compose.yml           # Production multi-container orchestration
+├── deploy/                      # Hostinger VPS Nginx + PM2 reverse proxy config
+└── docs/                        # Architecture & Deployment guides
 ```
 
 ## 3. Firestore Data Model
