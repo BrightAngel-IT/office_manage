@@ -45,12 +45,11 @@
    ```
 3. Upload your Firebase Admin SDK JSON securely to `/var/www/fems/secrets/firebase-adminsdk.json` (`chmod 600`).
 4. Configure `/var/www/fems/backend/.env` (set `NODE_ENV=production`, `CORS_ORIGIN=https://agency.example.com`, and `FIREBASE_SERVICE_ACCOUNT_PATH=/var/www/fems/secrets/firebase-adminsdk.json`).
-5. Build and start the **Backend** with PM2:
+5. Install dependencies and start the **Backend** with PM2:
    ```bash
    cd /var/www/fems/backend
    npm ci
-   npm run build
-   pm2 start dist/index.js --name fems-backend
+   pm2 start src/index.js --name fems-backend
    pm2 save
    pm2 startup
    ```
