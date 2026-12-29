@@ -248,6 +248,15 @@ export const ApplicantProfilePage = () => {
     const uploadedCats = new Set(latestDocs.map((d) => d.category));
     const missingDocs = REQUIRED_DOCS.filter((c) => !uploadedCats.has(c));
     return (<div className="space-y-5">
+      {a.isArchived && (<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+          <div>
+            <span className="font-bold">Archived / Withdrawn Record:</span>{' '}
+            {a.archiveReason || 'Removed from active applicants'}
+            {a.archivedByName && (<span className="ml-2 text-rose-700">
+                (by {a.archivedByName} on {formatDateTime(a.archivedAt)})
+              </span>)}
+          </div>
+        </div>)}
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="space-y-1">

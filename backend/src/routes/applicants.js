@@ -458,9 +458,14 @@ router.patch('/:id', (0, rbac_1.requirePermission)('applicants:update'), async (
     });
     res.json({ applicant: updated });
 });
-// Archive or restore applicant (soft delete for audit/compliance)
+// Archive / withdraw applicant with mandatory reason (soft delete — full record preserved)
 router.delete('/:id', (0, rbac_1.requirePermission)('applicants:delete'), async (req, res) => {
     const { id } = req.params;
+    const reason = String(req.body?.reason || req.query?.reason || '').trim();
+    if (reason.length < 3) {
+        res.status(400).json({ error: 'Please provide a reason (at least 3 characters) before archiving/removing this applicant.' });
+        return;
+    }
     const docRef = firebase_1.db.collection('applicants').doc(id);
     const snap = await docRef.get();
     if (!snap.exists) {
@@ -469,13 +474,49 @@ router.delete('/:id', (0, rbac_1.requirePermission)('applicants:delete'), async 
     }
     const existing = snap.data();
     const now = new Date().toISOString();
-    await docRef.update({ isArchived: true, updatedAt: now, updatedBy: req.employee.uid });
+    await docRef.update({
+        isArchived: true,
+        currentStage: 'rejected_cancelled',
+        currentStageUpdatedAt: now,
+        archiveReason: reason,
+        archivedAt: now,
+        archivedBy: req.employee.uid,
+        archivedByName: req.employee.fullName,
+        updatedAt: now,
+        updatedBy: req.employee.uid,
+    });
+    // Free up job order vacancy if applicant was assigned to a job order
+    if (existing.employment?.jobOrderId) {
+        const linkRef = firebase_1.db.collection('jobApplications').doc(`${existing.employment.jobOrderId}_${id}`);
+        const linkSnap = await linkRef.get();
+        if (linkSnap.exists) {
+            await linkRef.update({ status: 'removed', removedAt: now, removeReason: reason });
+        }
+    }
+    // Log to applicationHistory
+    const histRef = firebase_1.db.collection('applicationHistory').doc();
+    await histRef.set({
+        id: histRef.id,
+        applicantId: id,
+        applicantRef: existing.referenceNumber,
+        fromStage: existing.currentStage,
+        toStage: 'rejected_cancelled',
+        comment: `Archived / Withdrawn: ${reason}`,
+        changedBy: req.employee.uid,
+        changedByName: req.employee.fullName,
+        changedAt: now,
+    });
     await (0, auditService_1.writeAuditLog)({
         employee: req.employee,
         action: 'applicant.archived',
         entityType: 'applicant',
         entityId: id,
         entityLabel: `${existing.personal.fullName} (${existing.referenceNumber})`,
+        details: {
+            reason,
+            previousStage: existing.currentStage,
+            destinationCountry: existing.employment?.destinationCountry || '',
+        },
         ipAddress: req.ip,
     });
     res.json({ ok: true });

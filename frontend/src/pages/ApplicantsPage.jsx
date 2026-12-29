@@ -56,6 +56,8 @@ export const ApplicantsPage = () => {
     const [saving, setSaving] = useState(false);
     const [dupWarning, setDupWarning] = useState(null);
     const [archiveTarget, setArchiveTarget] = useState(null);
+    const [archiveReason, setArchiveReason] = useState('');
+    const [archiving, setArchiving] = useState(false);
     const [showArchived, setShowArchived] = useState(false);
     const loadApplicants = useCallback(async () => {
         setLoading(true);
@@ -207,17 +209,30 @@ export const ApplicantsPage = () => {
             setSaving(false);
         }
     };
-    const handleArchive = async () => {
+    const handleArchive = async (e) => {
+        if (e?.preventDefault)
+            e.preventDefault();
         if (!archiveTarget)
             return;
+        if (archiveReason.trim().length < 3) {
+            toast.error('Please enter a reason before removing this applicant.');
+            return;
+        }
+        setArchiving(true);
         try {
-            await api.delete(`/applicants/${archiveTarget.id}`);
-            toast.success(`Archived ${archiveTarget.referenceNumber}`);
+            await api.delete(`/applicants/${archiveTarget.id}`, {
+                data: { reason: archiveReason.trim() },
+            });
+            toast.success(`Archived ${archiveTarget.referenceNumber} (record & reason preserved).`);
             setArchiveTarget(null);
+            setArchiveReason('');
             loadApplicants();
         }
         catch (err) {
             toast.error(err?.response?.data?.error || 'Failed to archive applicant');
+        }
+        finally {
+            setArchiving(false);
         }
     };
     const handleRestore = async (applicant) => {
@@ -344,6 +359,9 @@ export const ApplicantsPage = () => {
                         <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${getStageBadgeStyle(a.currentStage)}`}>
                           {formatStageLabel(a.currentStage)}
                         </span>
+                        {showArchived && a.archiveReason && (<div className="mt-1 max-w-[220px] text-[11px] text-rose-700">
+                            <span className="font-semibold">Reason:</span> {a.archiveReason}
+                          </div>)}
                       </td>
                       <td className="px-4 py-3 text-slate-600">
                         {a.employment.assignedOfficerName || '-'}
@@ -545,6 +563,38 @@ export const ApplicantsPage = () => {
         </form>
       </Modal>
 
-      <ConfirmDialog open={Boolean(archiveTarget)} title="Archive Applicant Record" message={`Are you sure you want to archive ${archiveTarget?.personal.fullName} (${archiveTarget?.referenceNumber})? Archived records remain preserved for audit compliance.`} confirmLabel="Archive Record" destructive onConfirm={handleArchive} onCancel={() => setArchiveTarget(null)}/>
+      <Modal open={Boolean(archiveTarget)} onClose={() => { setArchiveTarget(null); setArchiveReason(''); }} title="Remove / Archive Applicant" description={archiveTarget ? `${archiveTarget.personal.fullName} (${archiveTarget.referenceNumber})` : ''} size="md">
+        <form onSubmit={handleArchive} className="space-y-4">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            This applicant will be removed from the <strong>Active</strong> list, and their job order vacancy (if assigned) will be freed. Their full record, documents, payments, and this reason will remain safely preserved under <strong>Archived</strong> and <strong>Audit Logs</strong>.
+          </div>
+          <div>
+            <Label>Quick Reason (optional)</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+            'Applicant withdrew — no longer wants to travel',
+            'Family objection / personal reason',
+            'Medical unfit',
+            'Visa rejected',
+            'Joined another agency',
+        ].map((preset) => (<button key={preset} type="button" onClick={() => setArchiveReason(preset)} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700">
+                  {preset}
+                </button>))}
+            </div>
+          </div>
+          <div>
+            <Label>Reason for Withdrawal / Removal *</Label>
+            <Textarea required rows={3} placeholder="Explain why this applicant is being removed (e.g. Applicant decided not to travel abroad)..." value={archiveReason} onChange={(e) => setArchiveReason(e.target.value)}/>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+            <Button type="button" variant="outline" onClick={() => { setArchiveTarget(null); setArchiveReason(''); }}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" disabled={archiving || archiveReason.trim().length < 3}>
+              {archiving ? 'Saving...' : 'Save Reason & Remove'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>);
 };
