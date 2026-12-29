@@ -57,11 +57,10 @@ export const ApplicantProfilePage = () => {
     const [loading, setLoading] = useState(true);
     // Modals & forms
     const [uploadOpen, setUploadOpen] = useState(false);
-    const [uploadFile, setUploadFile] = useState(null);
+    const [uploadFiles, setUploadFiles] = useState([]);
     const [uploadCategory, setUploadCategory] = useState('Passport Documents');
-    const [uploadIssue, setUploadIssue] = useState('');
-    const [uploadExpiry, setUploadExpiry] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [previewDoc, setPreviewDoc] = useState(null);
     const [stageForm, setStageForm] = useState({ toStage: '', comment: '' });
     const [paymentModal, setPaymentModal] = useState(false);
     const [payForm, setPayForm] = useState({
@@ -146,22 +145,19 @@ export const ApplicantProfilePage = () => {
     };
     const handleUploadDoc = async (e) => {
         e.preventDefault();
-        if (!uploadFile || !id)
+        if (!uploadFiles.length || !id)
             return;
         setUploading(true);
         try {
             const fd = new FormData();
-            fd.append('file', uploadFile);
+            uploadFiles.forEach((f) => fd.append('files', f));
             fd.append('applicantId', id);
             fd.append('category', uploadCategory);
-            if (uploadIssue)
-                fd.append('issueDate', uploadIssue);
-            if (uploadExpiry)
-                fd.append('expiryDate', uploadExpiry);
-            await api.post('/documents/upload', fd);
-            toast.success('Document securely uploaded to private storage.');
+            const res = await api.post('/documents/upload', fd);
+            const count = res.data?.uploadedCount || uploadFiles.length;
+            toast.success(`${count} document${count > 1 ? 's' : ''} securely uploaded.`);
             setUploadOpen(false);
-            setUploadFile(null);
+            setUploadFiles([]);
             loadProfile();
         }
         catch (err) {
@@ -176,7 +172,17 @@ export const ApplicantProfilePage = () => {
             const res = await api.get(`/documents/${docId}/signed-url`, {
                 params: { download: download ? 'true' : 'false' },
             });
-            window.open(res.data.url, '_blank', 'noopener,noreferrer');
+            if (download) {
+                window.open(res.data.url, '_blank', 'noopener,noreferrer');
+            }
+            else {
+                setPreviewDoc({
+                    url: res.data.url,
+                    fileName: res.data.fileName,
+                    mimeType: res.data.mimeType,
+                    docId,
+                });
+            }
         }
         catch (err) {
             toast.error(err?.response?.data?.error || 'Unable to generate secure document link');
@@ -735,7 +741,7 @@ export const ApplicantProfilePage = () => {
         </Card>)}
 
       {/* Upload Document Modal */}
-      <Modal open={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload Private Document" size="md">
+      <Modal open={uploadOpen} onClose={() => { setUploadOpen(false); setUploadFiles([]); }} title="Upload Private Documents" description="You can select multiple images or PDFs at once (e.g. NIC front & back)." size="md">
         <form onSubmit={handleUploadDoc} className="space-y-3">
           <div>
             <Label>Document Category *</Label>
@@ -744,14 +750,50 @@ export const ApplicantProfilePage = () => {
             </Select>
           </div>
           <div>
-            <Label>File (PDF, JPG, JPEG, PNG — Max 15MB) *</Label>
-            <Input type="file" accept=".pdf,.jpg,.jpeg,.png" required onChange={(e) => setUploadFile(e.target.files?.[0] || null)}/>
+            <Label>Files (PDF, JPG, JPEG, PNG — Multiple allowed, Max 15MB each) *</Label>
+            <Input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple onChange={(e) => {
+            const picked = Array.from(e.target.files || []);
+            if (picked.length > 0) {
+                setUploadFiles((prev) => [...prev, ...picked]);
+            }
+            e.target.value = '';
+        }}/>
           </div>
+          {uploadFiles.length > 0 && (<div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <div className="text-[11px] font-semibold text-slate-600">
+                Selected Files ({uploadFiles.length})
+              </div>
+              {uploadFiles.map((f, idx) => (<div key={`${f.name}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 text-xs border border-slate-100">
+                  <span className="truncate font-medium text-slate-800">{f.name}</span>
+                  <button type="button" onClick={() => setUploadFiles((prev) => prev.filter((_, i) => i !== idx))} className="text-rose-600 hover:underline text-[11px] shrink-0">
+                    Remove
+                  </button>
+                </div>))}
+            </div>)}
           <div className="flex justify-end gap-2 pt-3">
-            <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={uploading}>{uploading ? 'Uploading...' : 'Upload Securely'}</Button>
+            <Button type="button" variant="outline" onClick={() => { setUploadOpen(false); setUploadFiles([]); }}>Cancel</Button>
+            <Button type="submit" disabled={uploading || uploadFiles.length === 0}>
+              {uploading ? 'Uploading...' : `Upload ${uploadFiles.length > 1 ? `${uploadFiles.length} Files` : 'Securely'}`}
+            </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* In-App Document Preview Modal with Close Button */}
+      <Modal open={Boolean(previewDoc)} onClose={() => setPreviewDoc(null)} title={previewDoc?.fileName || 'Document Preview'} description="Private document preview (15-minute signed access)" size="xl">
+        {previewDoc && (<div className="space-y-4">
+            <div className="flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-900/5 min-h-[360px]">
+              {previewDoc.mimeType === 'application/pdf' ? (<iframe src={previewDoc.url} title={previewDoc.fileName} className="h-[70vh] w-full"/>) : (<img src={previewDoc.url} alt={previewDoc.fileName} className="max-h-[70vh] w-auto object-contain"/>)}
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
+              <Button variant="outline" size="sm" onClick={() => openSignedDoc(previewDoc.docId, true)}>
+                <Download className="h-3.5 w-3.5"/> Download
+              </Button>
+              <Button size="sm" onClick={() => setPreviewDoc(null)}>
+                Close
+              </Button>
+            </div>
+          </div>)}
       </Modal>
 
       {/* Record Payment Modal */}

@@ -134,20 +134,26 @@ router.get("/", requirePermission("documents:read"), async (req, res) => {
   });
 });
 
-// Upload or replace document (uses Firebase Storage if enabled, else secure private local storage)
+// Upload one or multiple documents (uses secure private local storage by default, or Firebase Storage if USE_FIREBASE_STORAGE=true)
 router.post(
   "/upload",
   requirePermission("documents:upload"),
-  upload.single("file"),
+  upload.fields([
+    { name: "files", maxCount: 15 },
+    { name: "file", maxCount: 1 },
+  ]),
   async (req, res) => {
     try {
-      const file = req.file;
-      if (!file) {
-        res.status(400).json({ error: "File is required (PDF, JPG, JPEG, PNG)." });
+      const files = [
+        ...((req.files && req.files.files) || []),
+        ...((req.files && req.files.file) || []),
+      ];
+      if (files.length === 0) {
+        res.status(400).json({ error: "At least one file is required (PDF, JPG, JPEG, PNG)." });
         return;
       }
 
-      const { applicantId, category, issueDate, expiryDate, notes } = req.body || {};
+      const { applicantId, category, issueDate, expiryDate, notes, replaceExisting } = req.body || {};
       if (!applicantId || !category) {
         res.status(400).json({ error: "applicantId and category are required." });
         return;
@@ -168,96 +174,106 @@ router.post(
 
       let maxVersion = 0;
       const batch = db.batch();
+      const shouldReplace = replaceExisting === "true";
       existingSnap.docs.forEach((d) => {
         const v = Number(d.data().version || 1);
         if (v > maxVersion) maxVersion = v;
-        if (d.data().isLatest) {
+        if (shouldReplace && d.data().isLatest) {
           batch.update(d.ref, { isLatest: false });
         }
       });
 
-      const nextVersion = maxVersion + 1;
-      const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
       const safeCat = String(category)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "_");
-      const storagePath = `private/applicants/${applicantId}/${safeCat}/v${nextVersion}_${uuidv4()}_${safeName}`;
+      const now = new Date().toISOString();
+      const createdRecords = [];
 
-      let storageProvider = "local_private";
-      if (process.env.USE_FIREBASE_STORAGE === "true") {
-        try {
-          const bucket = storage.bucket();
-          const gcsFile = bucket.file(storagePath);
-          await gcsFile.save(file.buffer, {
-            metadata: {
-              contentType: file.mimetype,
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const nextVersion = maxVersion + i + 1;
+        const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const storagePath = `private/applicants/${applicantId}/${safeCat}/v${nextVersion}_${uuidv4()}_${safeName}`;
+
+        let storageProvider = "local_private";
+        if (process.env.USE_FIREBASE_STORAGE === "true") {
+          try {
+            const bucket = storage.bucket();
+            const gcsFile = bucket.file(storagePath);
+            await gcsFile.save(file.buffer, {
               metadata: {
-                applicantId,
-                category,
-                uploadedBy: req.employee.uid,
+                contentType: file.mimetype,
+                metadata: {
+                  applicantId,
+                  category,
+                  uploadedBy: req.employee.uid,
+                },
               },
-            },
-            resumable: false,
-          });
-          storageProvider = "firebase";
-        } catch (storageErr) {
-          storageProvider = "local_private";
+              resumable: false,
+            });
+            storageProvider = "firebase";
+          } catch (storageErr) {
+            storageProvider = "local_private";
+            const localPath = resolveLocalPath(storagePath);
+            fs.mkdirSync(path.dirname(localPath), { recursive: true });
+            fs.writeFileSync(localPath, file.buffer);
+            console.warn(
+              "[Documents] Firebase Storage failed; saved to private_uploads:",
+              storageErr?.message || storageErr
+            );
+          }
+        } else {
           const localPath = resolveLocalPath(storagePath);
           fs.mkdirSync(path.dirname(localPath), { recursive: true });
           fs.writeFileSync(localPath, file.buffer);
-          console.warn(
-            "[Documents] Firebase Storage failed; saved to private_uploads:",
-            storageErr?.message || storageErr
-          );
         }
-      } else {
-        const localPath = resolveLocalPath(storagePath);
-        fs.mkdirSync(path.dirname(localPath), { recursive: true });
-        fs.writeFileSync(localPath, file.buffer);
+
+        const docRef = db.collection("applicantDocuments").doc();
+        const record = {
+          id: docRef.id,
+          applicantId,
+          applicantName: applicant.personal?.fullName || "",
+          applicantRef: applicant.referenceNumber || "",
+          category,
+          fileName: file.originalname,
+          mimeType: file.mimetype,
+          sizeBytes: file.size,
+          storagePath,
+          storageProvider,
+          version: nextVersion,
+          isLatest: true,
+          issueDate: issueDate || "",
+          expiryDate: expiryDate || "",
+          notes: notes || "",
+          uploadedBy: req.employee.uid,
+          uploadedByName: req.employee.fullName,
+          uploadedAt: now,
+        };
+        batch.set(docRef, record);
+        createdRecords.push(record);
       }
 
-      const docRef = db.collection("applicantDocuments").doc();
-      const now = new Date().toISOString();
-      const record = {
-        id: docRef.id,
-        applicantId,
-        applicantName: applicant.personal?.fullName || "",
-        applicantRef: applicant.referenceNumber || "",
-        category,
-        fileName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        storagePath,
-        storageProvider,
-        version: nextVersion,
-        isLatest: true,
-        issueDate: issueDate || "",
-        expiryDate: expiryDate || "",
-        notes: notes || "",
-        uploadedBy: req.employee.uid,
-        uploadedByName: req.employee.fullName,
-        uploadedAt: now,
-      };
-
-      batch.set(docRef, record);
       await batch.commit();
 
       await writeAuditLog({
         employee: req.employee,
-        action: nextVersion > 1 ? "document.replaced" : "document.uploaded",
+        action: shouldReplace ? "document.replaced" : "document.uploaded",
         entityType: "applicant",
         entityId: applicantId,
         entityLabel: `${applicant.personal?.fullName} (${applicant.referenceNumber})`,
         details: {
           category,
-          fileName: file.originalname,
-          version: nextVersion,
-          storageProvider,
+          filesCount: createdRecords.length,
+          fileNames: createdRecords.map((r) => r.fileName),
         },
         ipAddress: req.ip,
       });
 
-      res.status(201).json({ document: record });
+      res.status(201).json({
+        document: createdRecords[0],
+        documents: createdRecords,
+        uploadedCount: createdRecords.length,
+      });
     } catch (err) {
       res.status(500).json({ error: err?.message || "Document upload failed." });
     }
