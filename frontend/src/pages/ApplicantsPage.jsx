@@ -4,7 +4,7 @@ import { Plus, Search, Download, FileSpreadsheet, Users, Eye, Archive, AlertTria
 import { api, downloadBlobFromApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, Card, CardContent, Input, Label, Select, Textarea, Modal, ConfirmDialog, EmptyState, Skeleton, } from '@/components/ui/primitives';
-import { formatDate, formatStageLabel, getStageBadgeStyle } from '@/lib/utils';
+import { calculateAge, formatDate, formatStageLabel, getStageBadgeStyle } from '@/lib/utils';
 import { toast } from 'sonner';
 const INITIAL_FORM = {
     fullName: '',
@@ -297,7 +297,12 @@ export const ApplicantsPage = () => {
                         </Link>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{a.personal.fullName}</div>
+                        <div className="font-semibold text-slate-900">
+                          {a.personal.fullName}
+                          {calculateAge(a.personal.dateOfBirth) !== null && (<span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              {calculateAge(a.personal.dateOfBirth)} yrs
+                            </span>)}
+                        </div>
                         <div className="text-[11px] text-slate-500">{a.contact.primaryPhone}</div>
                       </td>
                       <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
@@ -375,6 +380,10 @@ export const ApplicantsPage = () => {
               <div>
                 <Label>Date of Birth *</Label>
                 <Input type="date" required value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}/>
+                {calculateAge(form.dateOfBirth) !== null && (<p className={`mt-1 text-[11px] font-medium ${calculateAge(form.dateOfBirth) < 18 ? 'text-rose-600' : 'text-blue-700'}`}>
+                    Age: {calculateAge(form.dateOfBirth)} years
+                    {calculateAge(form.dateOfBirth) < 18 ? ' (Under 18 — verify eligibility)' : ''}
+                  </p>)}
               </div>
               <div>
                 <Label>Gender *</Label>

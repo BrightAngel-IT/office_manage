@@ -4,7 +4,7 @@ import { ArrowLeft, Upload, Eye, Download, Trash2, Plus, AlertTriangle, CheckCir
 import { api, downloadBlobFromApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, Textarea, Badge, Modal, Skeleton, } from '@/components/ui/primitives';
-import { formatCurrency, formatDate, formatDateTime, formatStageLabel, getStageBadgeStyle, } from '@/lib/utils';
+import { calculateAge, formatCurrency, formatDate, formatDateTime, formatStageLabel, getStageBadgeStyle, } from '@/lib/utils';
 import { toast } from 'sonner';
 const TABS = [
     'Overview',
@@ -252,6 +252,9 @@ export const ApplicantProfilePage = () => {
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-bold text-slate-900">{a.personal.fullName}</h2>
+            {calculateAge(a.personal.dateOfBirth) !== null && (<span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                Age: {calculateAge(a.personal.dateOfBirth)} yrs
+              </span>)}
             <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStageBadgeStyle(a.currentStage)}`}>
               {formatStageLabel(a.currentStage)}
             </span>
@@ -368,7 +371,15 @@ export const ApplicantProfilePage = () => {
           <CardContent className="grid grid-cols-1 gap-4 text-xs md:grid-cols-3">
             <div><span className="text-slate-500 block">Full Name</span><span className="font-semibold">{a.personal.fullName}</span></div>
             <div><span className="text-slate-500 block">NIC Number</span><span className="font-mono font-semibold">{a.personal.nicNumber}</span></div>
-            <div><span className="text-slate-500 block">Date of Birth</span><span>{formatDate(a.personal.dateOfBirth)}</span></div>
+            <div>
+              <span className="text-slate-500 block">Date of Birth & Age</span>
+              <span>
+                {formatDate(a.personal.dateOfBirth)}
+                {calculateAge(a.personal.dateOfBirth) !== null && (<span className="ml-1.5 font-semibold text-blue-700">
+                    ({calculateAge(a.personal.dateOfBirth)} years)
+                  </span>)}
+              </span>
+            </div>
             <div><span className="text-slate-500 block">Gender</span><span className="capitalize">{a.personal.gender}</span></div>
             <div><span className="text-slate-500 block">Marital Status</span><span className="capitalize">{a.personal.maritalStatus}</span></div>
             <div><span className="text-slate-500 block">Nationality</span><span>{a.personal.nationality}</span></div>
