@@ -20,9 +20,9 @@ service cloud.firestore {
       return isActiveEmployee() && employeeDoc().data.role in roles;
     }
 
-    // Employees can read their own profile; only admins manage employees (all writes go via Admin SDK backend)
+    // Employees can read profiles; all writes go via Admin SDK backend
     match /employees/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || hasRole(['super_admin', 'manager']));
+      allow read: if isActiveEmployee();
       allow write: if false; // Managed strictly via backend Admin SDK
     }
 
@@ -94,17 +94,17 @@ service cloud.firestore {
 
     // Immutable financial collections
     match /payments/{docId} {
-      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow read: if isActiveEmployee();
       allow write: if false;
     }
 
     match /paymentAdjustments/{docId} {
-      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow read: if isActiveEmployee();
       allow write: if false;
     }
 
     match /receipts/{docId} {
-      allow read: if hasRole(['super_admin', 'manager', 'finance_officer', 'management_viewer']);
+      allow read: if isActiveEmployee();
       allow write: if false;
     }
 
@@ -118,9 +118,9 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Immutable audit logs: only Super Admin & Manager can read; never client-writable or deletable
+    // Immutable audit logs: readable by active staff; never client-writable or deletable
     match /auditLogs/{docId} {
-      allow read: if hasRole(['super_admin', 'manager']);
+      allow read: if isActiveEmployee();
       allow write: if false;
     }
 

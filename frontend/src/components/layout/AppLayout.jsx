@@ -14,7 +14,7 @@ const NAV_ITEMS = [
     { label: 'Government Portals', path: '/portals', icon: Globe, permission: 'portals:read' },
     { label: 'Reports & Analytics', path: '/reports', icon: BarChart3, permission: 'reports:view' },
     { label: 'Notifications', path: '/notifications', icon: Bell, permission: 'dashboard:view' },
-    { label: 'Employees & Roles', path: '/employees', icon: UserCog, permission: 'employees:read' },
+    { label: 'Office Staff', path: '/employees', icon: UserCog, permission: 'employees:read' },
     { label: 'Audit Logs', path: '/audit-logs', icon: ShieldCheck, permission: 'audit:read' },
     { label: 'Settings', path: '/settings', icon: Settings, permission: 'settings:manage' },
 ];

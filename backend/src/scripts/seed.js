@@ -75,14 +75,14 @@ async function seed() {
         uid = created.uid;
         console.log(`✓ Created Firebase Auth Super Admin: ${adminEmail} / ${adminPassword}`);
     }
-    await firebase_1.firebaseAuth.setCustomUserClaims(uid, { role: 'super_admin', internalEmployee: true });
+    await firebase_1.firebaseAuth.setCustomUserClaims(uid, { role: 'office_staff', internalEmployee: true });
     await firebase_1.db.collection('employees').doc(uid).set({
         uid,
         email: adminEmail,
         fullName: adminName,
-        designation: 'Managing Director',
-        department: 'Executive Management',
-        role: 'super_admin',
+        designation: 'Office Administrator',
+        department: 'Office Operations',
+        role: 'office_staff',
         isActive: true,
         twoFactorEnabled: false,
         createdAt: now,

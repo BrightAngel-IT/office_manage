@@ -62,13 +62,5 @@ export function getStageBadgeStyle(stage) {
     }
 }
 export function getRoleLabel(role) {
-    const map = {
-        super_admin: 'Super Admin',
-        manager: 'Manager',
-        recruitment_officer: 'Recruitment Officer',
-        document_officer: 'Document Officer',
-        finance_officer: 'Finance Officer',
-        management_viewer: 'Management Viewer',
-    };
-    return map[role] || role;
+    return 'Office Staff';
 }

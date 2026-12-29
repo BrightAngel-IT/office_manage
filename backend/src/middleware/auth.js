@@ -26,23 +26,16 @@ async function authenticate(req, res, next) {
             });
             return;
         }
-        // Load role permissions from Firestore if customized, else fallback to defaults
-        const roleKey = employee.role;
-        const roleSnap = await firebase_1.db.collection('roles').doc(roleKey).get();
-        const basePermissions = roleSnap.exists
-            ? (roleSnap.data()?.permissions || [])
-            : permissions_1.DEFAULT_ROLES[roleKey]?.permissions || [];
+        // Unified single-role model: all active office staff receive full office permissions
+        const basePermissions = permissions_1.ALL_PERMISSIONS;
         const permissionSet = new Set(basePermissions);
-        if (Array.isArray(employee.customPermissions)) {
-            for (const p of employee.customPermissions)
-                permissionSet.add(p);
-        }
         if (Array.isArray(employee.deniedPermissions)) {
             for (const p of employee.deniedPermissions)
                 permissionSet.delete(p);
         }
         req.employee = {
             ...employee,
+            role: 'office_staff',
             uid: decoded.uid,
             effectivePermissions: Array.from(permissionSet),
         };

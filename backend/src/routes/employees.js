@@ -16,14 +16,7 @@ const createEmployeeSchema = zod_1.z.object({
     phone: zod_1.z.string().optional(),
     designation: zod_1.z.string().optional(),
     department: zod_1.z.string().optional(),
-    role: zod_1.z.enum([
-        'super_admin',
-        'manager',
-        'recruitment_officer',
-        'document_officer',
-        'finance_officer',
-        'management_viewer',
-    ]),
+    role: zod_1.z.string().default('office_staff'),
     customPermissions: zod_1.z.array(zod_1.z.string()).optional(),
     deniedPermissions: zod_1.z.array(zod_1.z.string()).optional(),
 });
